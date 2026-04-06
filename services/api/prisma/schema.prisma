@@ -1,0 +1,184 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id               String           @id @default(uuid())
+  email            String           @unique
+  name             String?
+  avatarUrl        String?
+  passwordHash     String?
+  subscriptionTier SubscriptionTier @default(FREE)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  notes            Note[]
+  highlights       Highlight[]
+  bookmarks        Bookmark[]
+  readingPlans     ReadingPlan[]
+  accounts         Account[]
+  sessions         Session[]
+}
+
+model Account {
+  id                String  @id @default(uuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  access_token      String?
+  refresh_token     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Translation {
+  id          String      @id @default(uuid())
+  code        String      @unique
+  name        String
+  language    String
+  licenseType LicenseType @default(OPEN)
+  verses      BibleVerse[]
+}
+
+model BibleVerse {
+  id            String      @id @default(uuid())
+  translationId String
+  book          String
+  bookOrder     Int
+  chapter       Int
+  verse         Int
+  text          String
+  testament     Testament
+  translation   Translation @relation(fields: [translationId], references: [id])
+  words         VerseWord[]
+  notes         Note[]
+  highlights    Highlight[]
+  bookmarks     Bookmark[]
+
+  @@unique([translationId, book, chapter, verse])
+  @@index([book, chapter, verse])
+}
+
+model StrongsLexicon {
+  id              String           @id @default(uuid())
+  strongsNumber   String           @unique
+  originalWord    String
+  transliteration String
+  language        OriginalLanguage
+  definition      String
+  usageExamples   Json?
+  extendedDef     String?
+  words           VerseWord[]
+}
+
+model VerseWord {
+  id             String          @id @default(uuid())
+  verseId        String
+  wordPosition   Int
+  originalWord   String
+  translatedWord String?
+  strongsId      String?
+  morphology     String?
+  verse          BibleVerse      @relation(fields: [verseId], references: [id])
+  strongs        StrongsLexicon? @relation(fields: [strongsId], references: [id])
+
+  @@index([verseId])
+}
+
+model Note {
+  id        String     @id @default(uuid())
+  userId    String
+  verseId   String
+  content   String
+  tags      String[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verse     BibleVerse @relation(fields: [verseId], references: [id])
+}
+
+model Highlight {
+  id        String     @id @default(uuid())
+  userId    String
+  verseId   String
+  color     String
+  createdAt DateTime   @default(now())
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verse     BibleVerse @relation(fields: [verseId], references: [id])
+
+  @@unique([userId, verseId])
+}
+
+model Bookmark {
+  id        String     @id @default(uuid())
+  userId    String
+  verseId   String
+  label     String?
+  createdAt DateTime   @default(now())
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verse     BibleVerse @relation(fields: [verseId], references: [id])
+}
+
+model AudioTrack {
+  id           String    @id @default(uuid())
+  type         AudioType
+  title        String
+  book         String?
+  chapter      Int?
+  s3Url        String
+  durationSecs Int?
+  uploadedBy   String?
+  createdAt    DateTime  @default(now())
+}
+
+model ReadingPlan {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  schedule  Json
+  progress  Json     @default("{}")
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum SubscriptionTier {
+  FREE
+  PRO
+  SCHOLAR
+}
+
+enum Testament {
+  OLD
+  NEW
+}
+
+enum OriginalLanguage {
+  GREEK
+  HEBREW
+  ARAMAIC
+}
+
+enum LicenseType {
+  OPEN
+  LICENSED
+}
+
+enum AudioType {
+  BIBLE
+  SERMON
+  DEVOTIONAL
+}
